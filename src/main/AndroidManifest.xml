@@ -4,7 +4,8 @@
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
 
-    <!-- The timer: an exact alarm at its end, then a foreground service that rings. -->
+    <!-- The timer: an exact alarm at its end, then a foreground service that rings. The Pomodoro's
+         chime uses the exact alarm too. -->
     <uses-permission
         android:name="android.permission.SCHEDULE_EXACT_ALARM"
         android:maxSdkVersion="32" />
@@ -44,6 +45,11 @@
                 <action android:name="android.app.action.SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED" />
             </intent-filter>
         </receiver>
+
+        <!-- The Pomodoro's chime at the end of each phase. -->
+        <receiver
+            android:name=".pomodoro.PomodoroReceiver"
+            android:exported="false" />
 
         <service
             android:name=".timer.RingService"

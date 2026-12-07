@@ -34,6 +34,8 @@ data class PomodoroConfig(
 /**
  * Where the timer stands. [done] counts the focus sessions finished since the last long break.
  * Times are epoch milliseconds, so a running timer keeps running while the page or app is closed.
+ * The stored timer is what the user last set; [settle] derives the present from it, and
+ * [reconcilePomodoro] sets the alarm that chimes at the end of each phase.
  */
 @Serializable
 sealed interface Timer {
@@ -82,6 +84,13 @@ fun PomodoroState.settle(now: Long): Timer {
     return timer
 }
 
+/**
+ * The end of a running phase that lies in `(from, to]`, counting phases that started by themselves
+ * with [PomodoroConfig.autoStart], or null when none ends then. The chime rings for this end.
+ */
+fun PomodoroState.phaseEndBetween(from: Long, to: Long): Long? =
+    (settle(from) as? Timer.Running)?.endsAt?.takeIf { it <= to }
+
 fun PomodoroState.remainingMs(now: Long): Long = when (val t = settle(now)) {
     is Timer.Ready -> config.durationMs(t.phase)
     is Timer.Running -> t.endsAt - now
@@ -103,6 +112,13 @@ fun PomodoroState.skip(now: Long): PomodoroState {
     val (phase, done) = next(t.phase, t.done, config.rounds)
     return copy(timer = Timer.Ready(phase, done))
 }
+
+/**
+ * Applies [config] from the next phase: the phases that passed up to [now] keep the lengths they
+ * ran with, and so does the one running now.
+ */
+fun PomodoroState.withConfig(config: PomodoroConfig, now: Long): PomodoroState =
+    copy(config = config, timer = settle(now))
 
 /** Back to the first focus session, stopped. */
 fun PomodoroState.reset(): PomodoroState = copy(timer = Timer.Ready())

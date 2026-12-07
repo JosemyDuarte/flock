@@ -3,6 +3,7 @@ package dev.chemi.flock.pomodoro
 import dev.chemi.flock.encode
 import kotlinx.serialization.json.Json
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Test
 
 class PomodoroTest {
@@ -142,5 +143,41 @@ class PomodoroTest {
         assertEquals(5 * min, running.remainingMs(now = 30 * min))
         val chained = PomodoroState(config.copy(autoStart = true)).toggle(now = 0)
         assertEquals(2 * min, chained.remainingMs(now = 28 * min))
+    }
+
+    @Test
+    fun `a phase end counts when it lies after the start of the window and up to its end`() {
+        val running = PomodoroState(config).toggle(now = 0)
+        val end = 25 * min
+        assertEquals(end, running.phaseEndBetween(from = end - 5_000, to = end + 1_000))
+        assertEquals(end, running.phaseEndBetween(from = end - 1, to = end))
+        assertNull(running.phaseEndBetween(from = end, to = end + 5_000))
+        assertNull(running.phaseEndBetween(from = end - 5_000, to = end - 1))
+        assertNull(running.phaseEndBetween(from = end + min, to = end + 2 * min))
+    }
+
+    @Test
+    fun `no phase ends while the timer is ready or paused`() {
+        val ready = PomodoroState(config, Timer.Ready(Phase.SHORT_BREAK, done = 1))
+        assertNull(ready.phaseEndBetween(from = 0, to = 1_000 * min))
+        val paused = PomodoroState(config, Timer.Paused(Phase.FOCUS, done = 0, remainingMs = 3 * min))
+        assertNull(paused.phaseEndBetween(from = 0, to = 1_000 * min))
+    }
+
+    @Test
+    fun `with auto start the ends of later phases count too`() {
+        val running = PomodoroState(config.copy(autoStart = true)).toggle(now = 0)
+        // Focus ends at 25, the short break at 30, the second focus at 55.
+        assertEquals(30 * min, running.phaseEndBetween(from = 30 * min - 5_000, to = 30 * min))
+        assertEquals(55 * min, running.phaseEndBetween(from = 55 * min - 5_000, to = 55 * min))
+        assertNull(running.phaseEndBetween(from = 31 * min, to = 54 * min))
+    }
+
+    @Test
+    fun `a new length applies from the next phase`() {
+        val running = PomodoroState(config.copy(autoStart = true)).toggle(now = 0)
+        // In the short break (25 to 30): it keeps its end, and the next focus runs 50 minutes.
+        val changed = running.withConfig(running.config.copy(focusMinutes = 50), now = 27 * min)
+        assertEquals(Timer.Running(Phase.FOCUS, done = 1, endsAt = 80 * min), changed.settle(now = 30 * min))
     }
 }

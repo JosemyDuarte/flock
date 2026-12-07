@@ -2,6 +2,33 @@
 
 Newest first. Each entry says what was decided, what else was weighed, and why.
 
+## 2026-12-07: The Pomodoro chimes from an exact alarm, on the wall clock
+
+**Decision.** `reconcilePomodoro` (`pomodoro/PomodoroAlarm.kt`) sets an exact `RTC_WAKEUP` alarm
+at the end of the running phase, and `PomodoroReceiver` chimes when it fires. It is the only source
+of the chime. `FlockApplication` calls it on start and after every write of the Pomodoro, and the
+receiver calls it after chiming so a chained phase (auto start) gets its alarm.
+
+**Considered.** *Chiming from the composable*, as before. Rejected: a phase that ended with the page
+swiped away, the app in the background or killed, or the phone rebooted was silent.
+
+**Why.** The alarm wakes the app wherever it is, so the chime rings in all of those cases and once
+on screen. The Pomodoro stores epoch milliseconds, so its alarm stays on the wall clock and follows
+the same clock its times do; it has no `rebase` like the timer. Lateness is measured from the
+receiver's log line, `chime wall=… end=…` under the tag `flock.pomodoro`.
+
+**Measured** on a Galaxy S22, Android 16, with 1-minute phases and auto start: one chime with the
+page in front (22 ms late), one with the app killed (392 ms), and one for the first phase ending
+after a reboot (354 ms, the alarm starting the app cold). A phase that ended during the reboot was
+silent: Samsung delivered `BOOT_COMPLETED` to Flock 26 s after boot finished, past the receiver's
+5 s window. That window is deliberate, so a chime never sounds long after its phase ended.
+
+**The page never writes the settled timer.** If it stored the next phase when one ended, that
+write would reach `reconcilePomodoro` before the alarm fired, cancel or move the alarm, and the
+chime would never ring with the page on screen. The stored timer changes only on a tap or a settings
+change, and a settings change settles first (`withConfig`) so a new length applies from the next
+phase.
+
 ## 2026-12-07: The timer's alarm is `setExactAndAllowWhileIdle` on elapsed time, not `setAlarmClock`
 
 **Decision.** `scheduleAlarm` (`timer/TimerSystem.kt`) wakes the receiver with

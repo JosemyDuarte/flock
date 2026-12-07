@@ -1,7 +1,5 @@
 package dev.chemi.flock.pomodoro
 
-import android.media.AudioManager
-import android.media.ToneGenerator
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -25,12 +23,10 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -55,20 +51,18 @@ import dev.chemi.flock.ui.SwitchRow
 import dev.chemi.flock.ui.burnInDrift
 import kotlinx.coroutines.delay
 
-/** A focus timer: work sessions split by short breaks, with a long break every few rounds. */
+/**
+ * A focus timer: work sessions split by short breaks, with a long break every few rounds. The page
+ * only shows and sets the stored timer; the chime at the end of a phase comes from the alarm that
+ * [reconcilePomodoro] sets, so it rings with the page swiped away, the app closed or after a reboot,
+ * and once with the page on screen.
+ */
 object PomodoroScreen : Screen<PomodoroState>("pomodoro", "Pomodoro", PomodoroState(), PomodoroState.serializer()) {
 
     @Composable
     override fun Content(state: PomodoroState, update: Update<PomodoroState>, settingsOpen: Boolean) {
         val now = rememberTimerNow(state)
-        val beep = rememberBeep()
         val timer = state.settle(now)
-        // Keep the stored timer current, and chime when a phase ends while the page is on screen.
-        LaunchedEffect(timer) {
-            if (timer == state.timer) return@LaunchedEffect
-            update { it.copy(timer = it.settle(now)) }
-            if (state.config.sound) beep()
-        }
 
         val remaining = state.remainingMs(now)
         val seconds = ((remaining + 999) / 1000).toInt()
@@ -128,7 +122,8 @@ object PomodoroScreen : Screen<PomodoroState>("pomodoro", "Pomodoro", PomodoroSt
     @Composable
     override fun Settings(state: PomodoroState, update: Update<PomodoroState>) {
         val config = state.config
-        fun change(edit: (PomodoroConfig) -> PomodoroConfig) = update { it.copy(config = edit(it.config)) }
+        fun change(edit: (PomodoroConfig) -> PomodoroConfig) =
+            update { it.withConfig(edit(it.config), System.currentTimeMillis()) }
         FlockTheme(accent = Color(config.color)) {
             Column {
                 Heading("Lengths", "A change applies from the next phase")
@@ -162,31 +157,25 @@ object PomodoroScreen : Screen<PomodoroState>("pomodoro", "Pomodoro", PomodoroSt
     }
 }
 
-/** The wall clock in milliseconds, refreshed whenever the shown second of [state]'s timer turns. */
+/**
+ * The wall clock in milliseconds, refreshed whenever the shown second of [state]'s timer turns, and
+ * read again when [state] changes so a tap on start or pause shows at once. It stops ticking once
+ * no timer runs.
+ */
 @Composable
 private fun rememberTimerNow(state: PomodoroState): Long {
-    var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
-    val latest by rememberUpdatedState(state)
+    var now by remember(state) { mutableLongStateOf(System.currentTimeMillis()) }
     val lifecycle = LocalLifecycleOwner.current.lifecycle
-    LaunchedEffect(lifecycle) {
+    LaunchedEffect(lifecycle, state) {
         lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
             while (true) {
                 now = System.currentTimeMillis()
-                val untilNextSecond = (latest.remainingMs(now) - 1).mod(1000L) + 1
-                delay(untilNextSecond)
+                if (state.settle(now) !is Timer.Running) break
+                delay((state.remainingMs(now) - 1).mod(1000L) + 1)
             }
         }
     }
-    // A tap on start or pause changes the timer between ticks; read the clock again for it.
-    LaunchedEffect(state.timer) { now = System.currentTimeMillis() }
     return now
-}
-
-@Composable
-private fun rememberBeep(): () -> Unit {
-    val tone = remember { ToneGenerator(AudioManager.STREAM_ALARM, 80) }
-    DisposableEffect(tone) { onDispose { tone.release() } }
-    return { tone.startTone(ToneGenerator.TONE_PROP_BEEP2, 600) }
 }
 
 @Composable
