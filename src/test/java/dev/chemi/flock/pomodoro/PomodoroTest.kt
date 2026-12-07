@@ -49,4 +49,98 @@ class PomodoroTest {
             Json.decodeFromString(PomodoroState.serializer(), encode(state, PomodoroState.serializer())),
         )
     }
+
+    @Test
+    fun `next moves focus to a break and counts it, and breaks back to focus`() {
+        assertEquals(Phase.SHORT_BREAK to 1, next(Phase.FOCUS, done = 0, rounds = 2))
+        assertEquals(Phase.LONG_BREAK to 2, next(Phase.FOCUS, done = 1, rounds = 2))
+        // The long break comes whenever the count reaches a multiple of the rounds.
+        assertEquals(Phase.LONG_BREAK to 4, next(Phase.FOCUS, done = 3, rounds = 2))
+        assertEquals(Phase.FOCUS to 1, next(Phase.SHORT_BREAK, done = 1, rounds = 2))
+        assertEquals(Phase.FOCUS to 0, next(Phase.LONG_BREAK, done = 2, rounds = 2))
+        assertEquals(Phase.LONG_BREAK to 1, next(Phase.FOCUS, done = 0, rounds = 1))
+    }
+
+    @Test
+    fun `settle leaves a ready or paused timer alone, however late`() {
+        val ready = PomodoroState(config, Timer.Ready(Phase.SHORT_BREAK, done = 1))
+        assertEquals(ready.timer, ready.settle(now = 1_000 * min))
+        val paused = PomodoroState(config, Timer.Paused(Phase.FOCUS, done = 0, remainingMs = 3 * min))
+        assertEquals(paused.timer, paused.settle(now = 1_000 * min))
+    }
+
+    @Test
+    fun `a running phase ends exactly at its end time`() {
+        val running = PomodoroState(config).toggle(now = 0)
+        assertEquals(running.timer, running.settle(now = 25 * min - 1))
+        assertEquals(Timer.Ready(Phase.SHORT_BREAK, done = 1), running.settle(now = 25 * min))
+    }
+
+    @Test
+    fun `without auto start only one phase passes, however long nobody looks`() {
+        val running = PomodoroState(config).toggle(now = 0)
+        assertEquals(Timer.Ready(Phase.SHORT_BREAK, done = 1), running.settle(now = 1_000 * min))
+    }
+
+    @Test
+    fun `with auto start the next phase starts from the previous end, not from now`() {
+        val running = PomodoroState(config.copy(autoStart = true)).toggle(now = 0)
+        assertEquals(Timer.Running(Phase.SHORT_BREAK, done = 1, endsAt = 30 * min), running.settle(now = 26 * min))
+        assertEquals(Timer.Running(Phase.FOCUS, done = 1, endsAt = 55 * min), running.settle(now = 30 * min))
+    }
+
+    @Test
+    fun `toggle starts, pauses and resumes the current phase`() {
+        val ready = PomodoroState(config, Timer.Ready(Phase.SHORT_BREAK, done = 1))
+        val running = ready.toggle(now = 7 * min)
+        assertEquals(Timer.Running(Phase.SHORT_BREAK, done = 1, endsAt = 12 * min), running.timer)
+        val paused = running.toggle(now = 8 * min)
+        assertEquals(Timer.Paused(Phase.SHORT_BREAK, done = 1, remainingMs = 4 * min), paused.timer)
+        assertEquals(Timer.Running(Phase.SHORT_BREAK, done = 1, endsAt = 24 * min), paused.toggle(now = 20 * min).timer)
+    }
+
+    @Test
+    fun `toggle after a phase ended unseen starts the next phase`() {
+        val running = PomodoroState(config).toggle(now = 0)
+        assertEquals(
+            Timer.Running(Phase.SHORT_BREAK, done = 1, endsAt = 35 * min),
+            running.toggle(now = 30 * min).timer,
+        )
+    }
+
+    @Test
+    fun `skip moves on from any timer, ready and paused included`() {
+        val ready = PomodoroState(config, Timer.Ready(Phase.SHORT_BREAK, done = 1))
+        assertEquals(Timer.Ready(Phase.FOCUS, done = 1), ready.skip(now = 0).timer)
+        val paused = PomodoroState(config, Timer.Paused(Phase.FOCUS, done = 1, remainingMs = min))
+        assertEquals(Timer.Ready(Phase.LONG_BREAK, done = 2), paused.skip(now = 0).timer)
+    }
+
+    @Test
+    fun `skip after a phase ended unseen skips the phase that was waiting`() {
+        val running = PomodoroState(config).toggle(now = 0)
+        assertEquals(Timer.Ready(Phase.FOCUS, done = 1), running.skip(now = 30 * min).timer)
+    }
+
+    @Test
+    fun `reset keeps the settings`() {
+        val tuned = config.copy(focusMinutes = 50, autoStart = true)
+        val running = PomodoroState(tuned).toggle(now = 0)
+        assertEquals(PomodoroState(tuned), running.reset())
+    }
+
+    @Test
+    fun `remaining time is the full length when ready, what is left otherwise`() {
+        assertEquals(5 * min, PomodoroState(config, Timer.Ready(Phase.SHORT_BREAK, done = 1)).remainingMs(now = 0))
+        assertEquals(
+            3 * min,
+            PomodoroState(config, Timer.Paused(Phase.FOCUS, done = 0, remainingMs = 3 * min)).remainingMs(0),
+        )
+        val running = PomodoroState(config).toggle(now = 0)
+        assertEquals(min, running.remainingMs(now = 24 * min))
+        // Ended unseen: the full length of the break that waits.
+        assertEquals(5 * min, running.remainingMs(now = 30 * min))
+        val chained = PomodoroState(config.copy(autoStart = true)).toggle(now = 0)
+        assertEquals(2 * min, chained.remainingMs(now = 28 * min))
+    }
 }
