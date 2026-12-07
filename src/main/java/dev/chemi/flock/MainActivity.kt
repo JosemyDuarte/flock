@@ -1,6 +1,6 @@
 package dev.chemi.flock
 
-import android.content.Context
+import android.content.Intent
 import android.os.Bundle
 import android.view.WindowManager
 import androidx.activity.ComponentActivity
@@ -13,12 +13,14 @@ import androidx.core.view.WindowInsetsControllerCompat
 /** Flock's one activity: full screen, kept on, showing the swipeable screens. */
 class MainActivity : ComponentActivity() {
 
+    private lateinit var app: Stored<AppSettings>
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         WindowCompat.setDecorFitsSystemWindows(window, false)
         hideSystemBars()
-        val prefs = applicationContext.getSharedPreferences("flock", Context.MODE_PRIVATE)
+        val prefs = flockPrefs(applicationContext)
         // Flock 1.0 kept the clock's settings under "settings".
         prefs.getString("settings", null)?.let { old ->
             prefs.edit {
@@ -27,8 +29,19 @@ class MainActivity : ComponentActivity() {
             }
         }
         val screens = SCREENS.map { it.load(prefs) }
-        val app = Stored(prefs, "app", AppSettings.serializer(), AppSettings())
+        app = Stored(prefs, "app", AppSettings.serializer(), AppSettings())
+        if (savedInstanceState == null) showRequestedScreen(intent)
         setContent { FlockApp(screens, app) }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        showRequestedScreen(intent)
+    }
+
+    private fun showRequestedScreen(intent: Intent) {
+        val id = intent.getStringExtra(EXTRA_SCREEN) ?: return
+        app.update { it.copy(current = id) }
     }
 
     override fun onResume() {
@@ -46,5 +59,10 @@ class MainActivity : ComponentActivity() {
             systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
             hide(WindowInsetsCompat.Type.systemBars())
         }
+    }
+
+    companion object {
+        /** Names the screen to show, such as the timer's id when its notification is tapped. */
+        const val EXTRA_SCREEN = "dev.chemi.flock.SCREEN"
     }
 }

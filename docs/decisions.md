@@ -2,6 +2,58 @@
 
 Newest first. Each entry says what was decided, what else was weighed, and why.
 
+## 2026-12-07: The timer's alarm is `setExactAndAllowWhileIdle` on elapsed time, not `setAlarmClock`
+
+**Decision.** `scheduleAlarm` (`timer/TimerSystem.kt`) wakes the receiver with
+`setExactAndAllowWhileIdle(ELAPSED_REALTIME_WAKEUP, …)`. The app holds `USE_EXACT_ALARM`, which
+Android 13+ grants on install (sideloaded, so Play's policy for it does not apply).
+
+**Measured** on a Galaxy S22, Android 16, with `scripts/timer-device-check.sh`. Lateness is the time
+from the timer's end to `RingService` starting:
+
+| Scenario | `setAlarmClock` | `setExactAndAllowWhileIdle` |
+| --- | --- | --- |
+| Page in front | 79 ms | |
+| Page swiped away | 43 ms, 76 ms | |
+| App in background | 136 ms | |
+| Process killed | 428 ms | 429 ms |
+| Deep Doze | phone refused to enter deep idle | 160 ms, still idle when it rang |
+| Clock set 1 h ahead mid-run | 71 ms | 75 ms |
+| Reboot mid-run | 517 ms | 462 ms |
+
+**Why.** Both ring in every case. `setAlarmClock` also sets the phone's "next alarm" to the timer's
+end (lock screen, status bar, other apps' alarm widgets) and keeps the phone out of Doze for the
+whole run. It is also set by wall time, so a clock change needs a reschedule. The elapsed alarm has
+none of those costs. Switch back only if a phone shows the elapsed alarm deferred in Doze.
+
+## 2026-12-07: The timer rings through one idempotent `reconcile`
+
+**Decision.** The timer stores only `Reset`, `Running` (its end on both clocks, with the boot
+count) or `Paused` (`timer/Timer.kt`). Ringing and missed are not stored; `at(now)` derives them
+from `Running` and the time. One function, `reconcile` (`timer/TimerSystem.kt`), reads the stored
+timer and makes the exact alarm, the notifications and `RingService` match it. Writers (the
+screen, notification buttons) only write the timer; a SharedPreferences listener in
+`FlockApplication` then calls `reconcile`. The alarm, boot, app update, clock change and the exact
+alarm permission broadcast call it directly.
+
+**Considered.**
+
+- *Storing ringing and missed.* Rejected. Something would have to write them at the moment the
+  timer ends, which is exactly when no Flock code may be running, and two copies of "has it ended"
+  drift apart.
+- *Scheduling from each button handler.* Rejected. Every path (screen, notification, boot) would
+  have to know every side effect, and a reboot or an app update would lose the alarm.
+
+**Why.** `reconcile` keeps nothing and applies the difference, so any trigger, any number of times,
+in any order, ends in the same place.
+
+**Do not remove the 1 s tolerance in `rebase`.** `reconcile` writes a rebased timer, and that write
+calls `reconcile` again. Two clocks are never read at the same instant, so without the tolerance
+every pass would re-anchor by a few milliseconds, write, and loop forever.
+
+**`dismiss` is not `reset`.** `dismiss` only clears a ringing or missed timer, so a Dismiss tapped
+on a stale notification cannot cancel a timer that was restarted meanwhile. Cancel uses `reset`.
+
 ## 2026-12-07: Long press opens the app settings, not a three-finger gesture
 
 **Decision.** A long press anywhere opens the app settings (screen order and visibility). Each

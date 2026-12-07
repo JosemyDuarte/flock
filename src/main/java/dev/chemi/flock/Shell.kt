@@ -69,6 +69,7 @@ fun FlockApp(screens: List<LoadedScreen<*>>, app: Stored<AppSettings>) {
     val current = visible[pager.currentPage.coerceIn(visible.indices)]
 
     // The screen being shown is remembered, and stays shown when the order or the hidden set changes.
+    // Setting it from outside, as a notification tap does, moves to that screen.
     val visibleIds = visible.map { it.id }
     val latestIds by rememberUpdatedState(visibleIds)
     LaunchedEffect(pager) {
@@ -76,7 +77,7 @@ fun FlockApp(screens: List<LoadedScreen<*>>, app: Stored<AppSettings>) {
             latestIds.getOrNull(page)?.let { id -> if (id != app.value.current) app.update { it.copy(current = id) } }
         }
     }
-    LaunchedEffect(visibleIds) {
+    LaunchedEffect(visibleIds, app.value.current) {
         val index = visibleIds.indexOf(app.value.current)
         if (index >= 0 && index != pager.currentPage) pager.scrollToPage(index)
     }

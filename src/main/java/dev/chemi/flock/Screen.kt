@@ -29,8 +29,10 @@ abstract class Screen<S : Any>(val id: String, val title: String, val defaults: 
     @Composable
     abstract fun Settings(state: S, update: Update<S>)
 
-    fun load(prefs: SharedPreferences): LoadedScreen<S> =
-        LoadedScreen(this, Stored(prefs, "screen.$id", serializer, defaults))
+    /** Where [S] is stored in [flockPrefs]. */
+    val key: String get() = "screen.$id"
+
+    fun load(prefs: SharedPreferences): LoadedScreen<S> = LoadedScreen(this, Stored(prefs, key, serializer, defaults))
 }
 
 /** A [Screen] with its stored state, so the shell can render a list of mixed screens. */

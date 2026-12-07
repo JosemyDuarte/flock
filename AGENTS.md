@@ -26,10 +26,12 @@ src/main/java/dev/chemi/flock/
   AppSettingsPanel.kt  The "Screens" panel
   Stored.kt            A value as Compose state, saved as JSON in SharedPreferences
   MainActivity.kt      Full screen, keep awake, loads every screen's state
+  FlockApplication.kt  Process start: timer channels, and reconcile on every timer write
   ui/                  Shared pieces: theme, panel rows, flip cards, pickers, burn-in drift
   clock/               Flip clock with color moments and the work-day line
   planes/              Plane spotter radar (adsb.lol)
   pomodoro/            Pomodoro timer
+  timer/               Countdown timer that rings off screen: alarm, receiver, ring service
 ```
 
 ## Adding a screen
@@ -55,6 +57,8 @@ This writes `<id>/<ClassPrefix>Screen.kt`, a working screen with one setting, an
 5. **Work off screen.** A swiped-away page leaves composition, and its coroutines stop. Store
    timestamps and derive the present from them (see `pomodoro/Pomodoro.kt`, `settle`). Poll the
    network or sensors inside `repeatOnLifecycle(STARTED)` so nothing runs while the app is hidden.
+   To act while the page or app is closed (alarms, notifications, sound), follow `timer/`: the page
+   only writes its state, and one idempotent `reconcile` makes the system match it.
 6. **Tests.** Put the screen's rules in plain functions and test them under `src/test`.
    `ScreensTest` already checks that ids are unique and every default state saves and loads.
 7. **Permissions** go in `src/main/AndroidManifest.xml`; ask for them at runtime from `Content`
