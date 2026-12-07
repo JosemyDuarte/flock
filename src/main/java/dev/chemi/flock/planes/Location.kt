@@ -6,6 +6,7 @@ import android.content.pm.PackageManager
 import android.location.Location
 import android.location.LocationManager
 import android.os.CancellationSignal
+import android.os.SystemClock
 import kotlin.coroutines.resume
 import kotlinx.coroutines.suspendCancellableCoroutine
 
@@ -26,7 +27,7 @@ suspend fun currentLocation(context: Context): LatLon? {
     val manager = context.getSystemService(LocationManager::class.java) ?: return null
     val providers = PROVIDERS.filter { manager.isProviderEnabled(it) }
     val last = providers.mapNotNull { manager.getLastKnownLocation(it) }.maxByOrNull { it.elapsedRealtimeNanos }
-    val fresh = last?.takeIf { it.elapsedRealtimeAgeMillis < MAX_FIX_AGE_MS }
+    val fresh = last?.takeIf { SystemClock.elapsedRealtime() - it.elapsedRealtimeNanos / 1_000_000 < MAX_FIX_AGE_MS }
         ?: providers.firstOrNull()?.let { manager.requestFix(it, context) }
     return (fresh ?: last)?.let { LatLon(it.latitude, it.longitude) }
 }
