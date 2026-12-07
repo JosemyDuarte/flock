@@ -1,7 +1,7 @@
-package dev.chemi.flock
+package dev.chemi.flock.clock
 
 /** The moment whose color shows at [minuteOfDay], or null before the day's first moment. */
-fun activeMoment(settings: FlockSettings, minuteOfDay: Int): ColorMoment? =
+fun activeMoment(settings: ClockSettings, minuteOfDay: Int): ColorMoment? =
     settings.moments.lastOrNull { it.at <= minuteOfDay }
 
 enum class WorkPhase { BEFORE, DURING, AFTER }

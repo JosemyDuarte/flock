@@ -1,4 +1,4 @@
-package dev.chemi.flock
+package dev.chemi.flock.clock
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -48,104 +48,90 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import dev.chemi.flock.Update
+import dev.chemi.flock.ui.BACKGROUND_COLORS
+import dev.chemi.flock.ui.CLOCK_COLORS
+import dev.chemi.flock.ui.ChoiceRow
+import dev.chemi.flock.ui.ColorPicker
+import dev.chemi.flock.ui.DigitAnimation
+import dev.chemi.flock.ui.Heading
+import dev.chemi.flock.ui.SwitchRow
+import dev.chemi.flock.ui.TimeDialog
+import dev.chemi.flock.ui.formatTime
 import java.time.LocalTime
 import kotlin.math.roundToInt
 
-/** Everything the user can change. Each change goes through [update] and shows on the clock at once. */
+/** The clock's settings. Each change goes through [update] and shows on the clock at once. */
 @Composable
-fun SettingsPanel(
-    settings: FlockSettings,
-    is24Hour: Boolean,
-    update: ((FlockSettings) -> FlockSettings) -> Unit,
-    onClose: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
+fun ClockSettingsPanel(settings: ClockSettings, is24Hour: Boolean, update: Update<ClockSettings>) {
     var editing by remember { mutableStateOf<MomentEdit?>(null) }
     var picking by remember { mutableStateOf<SlotEdge?>(null) }
     val startText = formatTime(settings.workStart, is24Hour)
     val endText = formatTime(settings.workEnd, is24Hour)
 
-    Surface(modifier, color = MaterialTheme.colorScheme.surfaceContainer) {
-        Column(
-            Modifier
-                .verticalScroll(rememberScrollState())
-                .windowInsetsPadding(WindowInsets.displayCutout)
-                .padding(horizontal = 20.dp, vertical = 12.dp),
-        ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("Flock", style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
-                IconButton(onClick = onClose) { Icon(Icons.Default.Close, contentDescription = "Close settings") }
-            }
+    Column {
+        Heading("Clock color", "Until the day's first moment")
+        ColorPicker(
+            presets = CLOCK_COLORS,
+            color = settings.baseColor,
+            onPick = { picked -> update { it.copy(baseColor = picked) } },
+            saturation = CLOCK_SATURATION,
+            brightness = 1f,
+        )
 
-            Heading("Clock color", "Until the day's first moment")
-            ColorPicker(
-                presets = CLOCK_COLORS,
-                color = settings.baseColor,
-                onPick = { picked -> update { it.copy(baseColor = picked) } },
-                saturation = CLOCK_SATURATION,
-                brightness = 1f,
+        Heading("Background")
+        ColorPicker(
+            presets = BACKGROUND_COLORS,
+            color = settings.background,
+            onPick = { picked -> update { it.copy(background = picked) } },
+            saturation = BACKGROUND_SATURATION,
+            brightness = BACKGROUND_BRIGHTNESS,
+        )
+
+        Heading("Digits")
+        ChoiceRow(
+            options = DigitAnimation.entries,
+            selected = settings.animation,
+            label = { it.name.lowercase().replaceFirstChar(Char::uppercase) },
+            onPick = { animation -> update { it.copy(animation = animation) } },
+        )
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("Duration", modifier = Modifier.width(80.dp))
+            Slider(
+                value = settings.animationSeconds,
+                onValueChange = { seconds -> update { it.copy(animationSeconds = roundSeconds(seconds)) } },
+                valueRange = MIN_ANIMATION_SECONDS..MAX_ANIMATION_SECONDS,
+                steps = 12,
+                enabled = settings.animation != DigitAnimation.NONE,
+                modifier = Modifier.weight(1f),
             )
+            Text("%.1f s".format(settings.animationSeconds), modifier = Modifier.padding(start = 12.dp))
+        }
+        SwitchRow("Show seconds", settings.showSeconds) { on -> update { it.copy(showSeconds = on) } }
 
-            Heading("Background")
-            ColorPicker(
-                presets = BACKGROUND_COLORS,
-                color = settings.background,
-                onPick = { picked -> update { it.copy(background = picked) } },
-                saturation = BACKGROUND_SATURATION,
-                brightness = BACKGROUND_BRIGHTNESS,
+        Heading("Work day", "The line at the bottom fills through it")
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            OutlinedButton(onClick = { picking = SlotEdge.START }, modifier = Modifier.weight(1f)) {
+                Text("Start  $startText")
+            }
+            OutlinedButton(onClick = { picking = SlotEdge.END }, modifier = Modifier.weight(1f)) {
+                Text("End  $endText")
+            }
+        }
+
+        Heading("Moments", "The clock changes color at each one")
+        settings.moments.forEach { moment ->
+            MomentRow(
+                moment = moment,
+                is24Hour = is24Hour,
+                onEdit = { editing = MomentEdit(moment.at, moment) },
+                onDelete = { update { it.withoutMoment(moment.at) } },
             )
-
-            Heading("Digits")
-            SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
-                DigitAnimation.entries.forEachIndexed { i, animation ->
-                    SegmentedButton(
-                        selected = settings.animation == animation,
-                        onClick = { update { it.copy(animation = animation) } },
-                        shape = SegmentedButtonDefaults.itemShape(i, DigitAnimation.entries.size),
-                    ) { Text(animation.name.lowercase().replaceFirstChar { it.uppercase() }) }
-                }
-            }
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("Duration", modifier = Modifier.width(80.dp))
-                Slider(
-                    value = settings.animationSeconds,
-                    onValueChange = { seconds -> update { it.copy(animationSeconds = roundSeconds(seconds)) } },
-                    valueRange = MIN_ANIMATION_SECONDS..MAX_ANIMATION_SECONDS,
-                    steps = 12,
-                    enabled = settings.animation != DigitAnimation.NONE,
-                    modifier = Modifier.weight(1f),
-                )
-                Text("%.1f s".format(settings.animationSeconds), modifier = Modifier.padding(start = 12.dp))
-            }
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("Show seconds", modifier = Modifier.weight(1f))
-                Switch(settings.showSeconds, onCheckedChange = { on -> update { it.copy(showSeconds = on) } })
-            }
-
-            Heading("Work day", "The line at the bottom fills through it")
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                OutlinedButton(onClick = { picking = SlotEdge.START }, modifier = Modifier.weight(1f)) {
-                    Text("Start  $startText")
-                }
-                OutlinedButton(onClick = { picking = SlotEdge.END }, modifier = Modifier.weight(1f)) {
-                    Text("End  $endText")
-                }
-            }
-
-            Heading("Moments", "The clock changes color at each one")
-            settings.moments.forEach { moment ->
-                MomentRow(
-                    moment = moment,
-                    is24Hour = is24Hour,
-                    onEdit = { editing = MomentEdit(moment.at, moment) },
-                    onDelete = { update { it.withoutMoment(moment.at) } },
-                )
-            }
-            TextButton(onClick = { editing = MomentEdit(null, newMoment(settings)) }) {
-                Icon(Icons.Default.Add, contentDescription = null)
-                Spacer(Modifier.width(8.dp))
-                Text("Add moment")
-            }
+        }
+        TextButton(onClick = { editing = MomentEdit(null, newMoment(settings)) }) {
+            Icon(Icons.Default.Add, contentDescription = null)
+            Spacer(Modifier.width(8.dp))
+            Text("Add moment")
         }
     }
 
@@ -195,20 +181,6 @@ private enum class SlotEdge { START, END }
 
 /** A moment being edited; [original] is the minute it had before, or null for a new one. */
 private data class MomentEdit(val original: Int?, val moment: ColorMoment)
-
-@Composable
-private fun Heading(title: String, caption: String? = null) {
-    Column(Modifier.padding(top = 20.dp, bottom = 10.dp)) {
-        Text(title, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
-        if (caption != null) {
-            Text(
-                caption,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
-    }
-}
 
 @Composable
 private fun MomentRow(moment: ColorMoment, is24Hour: Boolean, onEdit: () -> Unit, onDelete: () -> Unit) {
@@ -303,7 +275,7 @@ private fun MomentDialog(
 }
 
 /** A fresh moment on the next free full hour from now. */
-private fun newMoment(settings: FlockSettings): ColorMoment {
+private fun newMoment(settings: ClockSettings): ColorMoment {
     val taken = settings.moments.map { it.at }.toSet()
     val nextHour = LocalTime.now().hour + 1
     val at = (0 until 24).map { (nextHour + it) % 24 * 60 }.firstOrNull { it !in taken } ?: (nextHour % 24 * 60)

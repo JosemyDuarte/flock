@@ -1,14 +1,16 @@
 package dev.chemi.flock
 
+import android.content.Context
 import android.os.Bundle
 import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.core.content.edit
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 
-/** The one screen: a full-screen clock that stays on. */
+/** Flock's one activity: full screen, kept on, showing the swipeable screens. */
 class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -16,8 +18,17 @@ class MainActivity : ComponentActivity() {
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         WindowCompat.setDecorFitsSystemWindows(window, false)
         hideSystemBars()
-        val store = SettingsStore(applicationContext)
-        setContent { FlockApp(store) }
+        val prefs = applicationContext.getSharedPreferences("flock", Context.MODE_PRIVATE)
+        // Flock 1.0 kept the clock's settings under "settings".
+        prefs.getString("settings", null)?.let { old ->
+            prefs.edit {
+                if (!prefs.contains("screen.clock")) putString("screen.clock", old)
+                remove("settings")
+            }
+        }
+        val screens = SCREENS.map { it.load(prefs) }
+        val app = Stored(prefs, "app", AppSettings.serializer(), AppSettings())
+        setContent { FlockApp(screens, app) }
     }
 
     override fun onResume() {

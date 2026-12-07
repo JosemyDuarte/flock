@@ -1,22 +1,30 @@
 # Flock
 
-A full-screen flip clock for a phone on a desk (`dev.chemi.flock`).
+A full-screen desk display for a phone lying on a desk (`dev.chemi.flock`). It shows one screen at
+a time, landscape and immersive, with the screen kept on.
 
-- Split-flap cards for hours and minutes, and seconds if you want them. They follow the phone's
-  12/24 h setting.
-- Digit changes can flip like a split-flap card, slide, fade or switch instantly, over 0.2 to 1.5 s.
-- **Moments** change the clock's color at set times, for example green at 10:00 "Morning tea",
-  yellow at 12:00 "Lunch" and red at 18:00 "End of work". The color fades in over 1.5 s, the cards
-  hop, and the moment's label shows under the clock. Before the first moment of the day the clock
-  uses the base color.
-- A line along the bottom fills through the work slot (9:00 to 18:00 by default), with a tick for
-  each moment and the time left beside it.
-- Landscape, immersive, screen kept on, and a slow drift of up to 8 px each minute against OLED
-  burn-in.
+| Gesture | What it does |
+| --- | --- |
+| Swipe left or right | Next or previous screen |
+| Tap | The current screen's settings, beside it. Tap again, press back or ✕ to close |
+| Press and hold | **Screens**: reorder and hide screens. Also reachable from **Screens** in any settings panel |
 
-Tap anywhere to open the settings beside the clock. Changes apply as you make them. Back or a tap on
-the clock closes them. Settings are kept as one JSON string in SharedPreferences. If the stored
-JSON is unreadable, Flock starts from the defaults.
+Flock reopens on the screen you left it on. Everything is saved as you change it.
+
+## Screens
+
+- **Clock.** Split-flap cards for hours, minutes and, if you want, seconds. Digit changes flip,
+  slide, fade or switch instantly. *Moments* change the clock's color at set times with a little
+  hop, and a line along the bottom fills through the work day.
+- **Plane spotter.** A radar of the aircraft flying around you, from the adsb.lol live ADS-B feed,
+  with the nearest listed beside it. Range, refresh, units, labels and planes on the ground are
+  settings. It follows the phone's approximate location, or a spot you pin. That location is sent
+  to adsb.lol.
+- **Pomodoro.** Focus sessions and breaks on flip cards, with a long break every few rounds. The
+  timer keeps running while you look at another screen or close the app, and chimes when a phase
+  ends.
+
+Every screen drifts a few pixels each minute so nothing burns into an OLED panel.
 
 ## Build
 
@@ -26,14 +34,11 @@ source scripts/env.sh
 adb install -r build/outputs/apk/debug/Flock-debug.apk
 ```
 
-## Code
+## Adding a screen
 
-All sources live in `src/main/java/dev/chemi/flock/`.
+```sh
+scripts/new-screen.sh weather Weather "Weather"
+```
 
-| File | What it holds |
-| --- | --- |
-| `FlockSettings.kt` | The settings model, its invariants and the JSON boundary |
-| `Schedule.kt` | Plain-Kotlin rules: the active moment, work-slot progress and its text |
-| `ClockFace.kt`, `CardPainter.kt` | The cards, their digit animations and the moment hop |
-| `FlockScreen.kt` | The screen: clock, label, work line, burn-in drift, color fades |
-| `SettingsPanel.kt`, `Pickers.kt` | The settings panel, color picker and time dialog |
+See [AGENTS.md](AGENTS.md) for the screen contract and conventions, and
+[docs/decisions.md](docs/decisions.md) for why things are the way they are.

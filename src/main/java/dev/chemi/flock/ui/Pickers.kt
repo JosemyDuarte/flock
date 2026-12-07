@@ -1,4 +1,4 @@
-package dev.chemi.flock
+package dev.chemi.flock.ui
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -39,6 +39,8 @@ import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+
+const val MINUTES_PER_DAY = 24 * 60
 
 /** Bright presets for the clock and its moments; the first is the default base color. */
 val CLOCK_COLORS = listOf(

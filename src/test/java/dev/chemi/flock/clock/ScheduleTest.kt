@@ -1,4 +1,4 @@
-package dev.chemi.flock
+package dev.chemi.flock.clock
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -9,7 +9,7 @@ class ScheduleTest {
     private val tea = ColorMoment(10 * 60, 0xFF00FF00, "Morning tea")
     private val lunch = ColorMoment(12 * 60, 0xFFFFFF00, "Lunch")
     private val home = ColorMoment(18 * 60, 0xFFFF0000, "End of work")
-    private val day = FlockSettings(moments = listOf(tea, lunch, home))
+    private val day = ClockSettings(moments = listOf(tea, lunch, home))
 
     @Test
     fun `no moment is active before the first one`() {
@@ -36,7 +36,7 @@ class ScheduleTest {
 
     @Test
     fun `with no moments nothing is ever active`() {
-        val empty = FlockSettings(moments = emptyList())
+        val empty = ClockSettings(moments = emptyList())
         assertNull(activeMoment(empty, 0))
         assertNull(activeMoment(empty, 12 * 60))
     }

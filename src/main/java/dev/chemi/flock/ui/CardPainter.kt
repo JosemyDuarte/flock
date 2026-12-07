@@ -1,4 +1,4 @@
-package dev.chemi.flock
+package dev.chemi.flock.ui
 
 import android.graphics.BlurMaskFilter
 import android.graphics.Canvas
