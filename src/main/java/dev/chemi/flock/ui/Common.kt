@@ -93,6 +93,12 @@ fun <T> ChoiceRow(options: List<T>, selected: T, label: (T) -> String, onPick: (
                 selected = option == selected,
                 onClick = { onPick(option) },
                 shape = SegmentedButtonDefaults.itemShape(i, options.size),
+                // The selected fill marks the choice; a check mark would squeeze the labels.
+                icon = {},
+                colors = SegmentedButtonDefaults.colors(
+                    activeContainerColor = MaterialTheme.colorScheme.primary,
+                    activeContentColor = MaterialTheme.colorScheme.onPrimary,
+                ),
             ) { Text(label(option), maxLines = 1) }
         }
     }

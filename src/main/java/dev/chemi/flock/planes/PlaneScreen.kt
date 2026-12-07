@@ -108,8 +108,10 @@ object PlaneScreen : Screen<PlaneState>("planes", "Plane spotter", PlaneState(),
     override fun Settings(state: PlaneState, update: Update<PlaneState>) {
         FlockTheme(accent = Color(state.color)) {
             Column {
-                Heading("Range")
-                ChoiceRow(RADII_KM, state.radiusKm, { distanceText(it.toDouble(), state.units) }) { km ->
+                Heading("Range", if (state.units == Units.METRIC) "Kilometers" else "Nautical miles")
+                ChoiceRow(RADII_KM, state.radiusKm, {
+                    distanceText(it.toDouble(), state.units).substringBefore(' ')
+                }) { km ->
                     update { it.copy(radiusKm = km) }
                 }
                 Heading("Refresh every")

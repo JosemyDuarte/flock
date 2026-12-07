@@ -13,20 +13,32 @@ fun hasLocationPermission(context: Context): Boolean =
     context.checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
 
 /**
- * A fresh coarse fix from the phone, or null when location is off or no provider answers. Needs the
- * coarse location permission; coarse (about 2 km) is plenty for a radar tens of km wide.
+ * Where the phone is, or null when location is off or nothing is known. Needs the coarse location
+ * permission; coarse (about 2 km) is plenty for a radar tens of km wide.
+ *
+ * The newest last-known fix wins while it is under [MAX_FIX_AGE_MS] old. Only without one does
+ * this ask for a fresh fix, because some phones (Samsung's location service) hold one-shot
+ * requests from coarse-only apps for minutes, past their 30 s timeout, so they return nothing.
  */
 @Suppress("MissingPermission")
 suspend fun currentLocation(context: Context): LatLon? {
     if (!hasLocationPermission(context)) return null
     val manager = context.getSystemService(LocationManager::class.java) ?: return null
-    val provider =
-        listOf(LocationManager.FUSED_PROVIDER, LocationManager.NETWORK_PROVIDER, LocationManager.GPS_PROVIDER)
-            .firstOrNull { manager.isProviderEnabled(it) } ?: return null
-    val location = suspendCancellableCoroutine<Location?> { continuation ->
+    val providers = PROVIDERS.filter { manager.isProviderEnabled(it) }
+    val last = providers.mapNotNull { manager.getLastKnownLocation(it) }.maxByOrNull { it.elapsedRealtimeNanos }
+    val fresh = last?.takeIf { it.elapsedRealtimeAgeMillis < MAX_FIX_AGE_MS }
+        ?: providers.firstOrNull()?.let { manager.requestFix(it, context) }
+    return (fresh ?: last)?.let { LatLon(it.latitude, it.longitude) }
+}
+
+@Suppress("MissingPermission")
+private suspend fun LocationManager.requestFix(provider: String, context: Context): Location? =
+    suspendCancellableCoroutine { continuation ->
         val signal = CancellationSignal()
         continuation.invokeOnCancellation { signal.cancel() }
-        manager.getCurrentLocation(provider, signal, context.mainExecutor) { continuation.resume(it) }
-    } ?: return null
-    return LatLon(location.latitude, location.longitude)
-}
+        getCurrentLocation(provider, signal, context.mainExecutor) { continuation.resume(it) }
+    }
+
+private val PROVIDERS =
+    listOf(LocationManager.FUSED_PROVIDER, LocationManager.NETWORK_PROVIDER, LocationManager.GPS_PROVIDER)
+private const val MAX_FIX_AGE_MS = 30 * 60_000L
