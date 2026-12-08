@@ -138,3 +138,13 @@ request during testing. adsb.im's own routeset refuses clients without prior app
 
 **Privacy.** adsbdb sees the callsigns of the planes near the radar's center, which hints at where
 the phone is.
+
+## 2026-12-08: Gradle 9, AGP 9 and JDK 21
+
+**Decision.** Gradle 9.9.3, AGP 9.5.3, Kotlin 2.5.0, and Java and Kotlin compiled for JDK 21, the
+JDK in `.toolchain/`. AGP 9 compiles Kotlin itself, so the `org.jetbrains.kotlin.android` plugin
+is gone; applying it again fails the build.
+
+**Considered.** JDK 25, the newest LTS, would mean replacing the toolchain JDK for no gain on
+Android, where D8 turns the bytecode into dex anyway. The old `jvmToolchain(17)` needed a JDK 17
+that `.toolchain/` does not have.
