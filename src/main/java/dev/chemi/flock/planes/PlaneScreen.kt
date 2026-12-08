@@ -286,14 +286,15 @@ private fun AircraftRow(aircraft: Aircraft, units: Units, color: Color, onTap: (
 private fun FlightDetails(aircraft: Aircraft, units: Units, color: Color, modifier: Modifier, onClose: () -> Unit) {
     var info by remember(aircraft.id) { mutableStateOf<AircraftInfo?>(null) }
     LaunchedEffect(aircraft.id) {
-        try {
-            val (airframe, route) = withContext(Dispatchers.IO) { fetchAircraftInfo(aircraft.id, aircraft.callsign) }
-            info = airframe
-            aircraft.callsign?.let { if (route != null || it !in routes) routes[it] = route }
+        val (airframe, route) = try {
+            withContext(Dispatchers.IO) { fetchAircraftInfo(aircraft.id, aircraft.callsign) }
         } catch (e: IOException) {
-            // The transponder data below still shows; the airframe is a nice-to-have.
+            return@LaunchedEffect
         } catch (e: SerializationException) {
+            return@LaunchedEffect
         }
+        info = airframe
+        if (route != null) aircraft.callsign?.let { routes[it] = route }
     }
     val route = aircraft.callsign?.let { routes[it] }
     val dim = color.copy(alpha = 0.7f)
