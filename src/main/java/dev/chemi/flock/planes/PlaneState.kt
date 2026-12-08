@@ -46,4 +46,10 @@ fun altitudeText(feet: Int?, onGround: Boolean, units: Units): String = when {
     else -> "%,d ft".format(feet)
 }
 
+/** Ground speed: km/h in metric, knots in imperial. */
+fun speedText(knots: Double, units: Units): String = when (units) {
+    Units.METRIC -> "%.0f km/h".format(knots * KM_PER_NM)
+    Units.IMPERIAL -> "%.0f kt".format(knots)
+}
+
 private const val METERS_PER_FOOT = 0.3048

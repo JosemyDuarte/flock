@@ -1,7 +1,7 @@
 .gradle/
 build/
 /local.properties
-/.toolchain/
+/.toolchain
 .idea/
 *.iml
 .DS_Store

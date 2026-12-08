@@ -5,6 +5,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -26,6 +27,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -76,6 +78,10 @@ object PlaneScreen : Screen<PlaneState>("planes", "Plane spotter", PlaneState(),
         val feed = rememberFeed(state.center, state.radiusKm, state.refreshSeconds)
         val shown = if (state.showGrounded) feed.aircraft else feed.aircraft.filterNot { it.onGround }
         val color = Color(state.color)
+        val listed = shown.take(LIST_SIZE)
+        LookUpRoutes(listed.mapNotNull { it.callsign })
+        var selectedId by remember { mutableStateOf<String?>(null) }
+        val selected = shown.find { it.id == selectedId }
 
         Row(
             Modifier
@@ -86,20 +92,12 @@ object PlaneScreen : Screen<PlaneState>("planes", "Plane spotter", PlaneState(),
                 .padding(horizontal = 24.dp, vertical = 16.dp),
             horizontalArrangement = Arrangement.spacedBy(24.dp),
         ) {
-            Radar(shown, state, color, Modifier.fillMaxHeight().aspectRatio(1f))
-            Column(Modifier.weight(1f).fillMaxHeight()) {
-                Text(
-                    headline(feed, shown.size, state),
-                    color = color,
-                    style = MaterialTheme.typography.titleLarge,
-                )
-                Text(
-                    feed.status,
-                    color = color.copy(alpha = 0.6f),
-                    style = MaterialTheme.typography.bodySmall,
-                )
-                Spacer(Modifier.height(12.dp))
-                shown.take(LIST_SIZE).forEach { AircraftRow(it, state.units, color) }
+            Radar(shown, selected, state, color, Modifier.fillMaxHeight().aspectRatio(1f))
+            val side = Modifier.weight(1f).fillMaxHeight()
+            if (selected != null) {
+                FlightDetails(selected, state.units, color, side) { selectedId = null }
+            } else {
+                AircraftList(feed, shown.size, listed, state, color, side) { selectedId = it.id }
             }
         }
     }
@@ -196,6 +194,24 @@ private fun rememberFeed(center: LatLon?, radiusKm: Int, refreshSeconds: Int): F
     return feed
 }
 
+@Composable
+private fun AircraftList(
+    feed: Feed,
+    count: Int,
+    listed: List<Aircraft>,
+    state: PlaneState,
+    color: Color,
+    modifier: Modifier,
+    onTap: (Aircraft) -> Unit,
+) {
+    Column(modifier) {
+        Text(headline(feed, count, state), color = color, style = MaterialTheme.typography.titleLarge)
+        Text(feed.status, color = color.copy(alpha = 0.6f), style = MaterialTheme.typography.bodySmall)
+        Spacer(Modifier.height(12.dp))
+        listed.forEach { plane -> AircraftRow(plane, state.units, color) { onTap(plane) } }
+    }
+}
+
 private fun headline(feed: Feed, count: Int, state: PlaneState): String = when {
     !feed.located -> "Plane spotter"
     count == 0 -> "Clear skies"
@@ -203,15 +219,46 @@ private fun headline(feed: Feed, count: Int, state: PlaneState): String = when {
     else -> "$count planes within ${distanceText(state.radiusKm.toDouble(), state.units)}"
 }
 
+/**
+ * Routes by callsign, as adsbdb reported them: a null value means adsbdb doesn't know the callsign,
+ * a missing key that it hasn't been asked. Kept for the whole process, since a callsign flies one
+ * route a day and swiping back to the radar should not ask again.
+ */
+private val routes = mutableStateMapOf<String, Route?>()
+
+/** Asks adsbdb for the route of each of [callsigns] not yet asked about. A failed lookup is retried when the list changes. */
 @Composable
-private fun AircraftRow(aircraft: Aircraft, units: Units, color: Color) {
-    Row(Modifier.fillMaxWidth().padding(vertical = 3.dp), verticalAlignment = Alignment.CenterVertically) {
+private fun LookUpRoutes(callsigns: List<String>) {
+    LaunchedEffect(callsigns) {
+        for (callsign in callsigns) {
+            if (callsign in routes) continue
+            try {
+                routes[callsign] = withContext(Dispatchers.IO) { fetchRoute(callsign) }
+            } catch (e: IOException) {
+                return@LaunchedEffect
+            } catch (e: SerializationException) {
+                routes[callsign] = null
+            }
+        }
+    }
+}
+
+/** The route when known ("LHR → HER"), else the callsign, registration or ICAO address. */
+private fun Aircraft.title(): String = callsign?.let { routes[it] }?.label ?: callsign ?: registration ?: id.uppercase()
+
+@Composable
+private fun AircraftRow(aircraft: Aircraft, units: Units, color: Color, onTap: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().clickable(onClick = onTap).padding(vertical = 3.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
         Text(
-            aircraft.callsign ?: aircraft.registration ?: aircraft.id.uppercase(),
+            aircraft.title(),
             color = color,
             style = MaterialTheme.typography.titleMedium,
             maxLines = 1,
-            modifier = Modifier.width(110.dp),
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.width(124.dp),
         )
         Text(
             aircraft.type.orEmpty(),
@@ -231,9 +278,86 @@ private fun AircraftRow(aircraft: Aircraft, units: Units, color: Color) {
     }
 }
 
+/**
+ * Everything known about one aircraft: its route and airline, the airframe from adsbdb, and what
+ * its transponder says now. A tap anywhere on it goes back to the list.
+ */
+@Composable
+private fun FlightDetails(aircraft: Aircraft, units: Units, color: Color, modifier: Modifier, onClose: () -> Unit) {
+    var info by remember(aircraft.id) { mutableStateOf<AircraftInfo?>(null) }
+    LaunchedEffect(aircraft.id) {
+        try {
+            val (airframe, route) = withContext(Dispatchers.IO) { fetchAircraftInfo(aircraft.id, aircraft.callsign) }
+            info = airframe
+            aircraft.callsign?.let { if (route != null || it !in routes) routes[it] = route }
+        } catch (e: IOException) {
+            // The transponder data below still shows; the airframe is a nice-to-have.
+        } catch (e: SerializationException) {
+        }
+    }
+    val route = aircraft.callsign?.let { routes[it] }
+    val dim = color.copy(alpha = 0.7f)
+    Column(modifier.clickable(onClick = onClose), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Text(
+            listOfNotNull(route?.flight ?: aircraft.callsign, route?.airline).joinToString(" · ").ifEmpty {
+                aircraft.title()
+            },
+            color = dim,
+            style = MaterialTheme.typography.titleMedium,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+        if (route != null) {
+            Text(route.label, color = color, style = MaterialTheme.typography.displaySmall)
+            AirportLine("From", route.origin, dim)
+            AirportLine("To", route.destination, dim)
+        } else {
+            Text(aircraft.title(), color = color, style = MaterialTheme.typography.displaySmall)
+            Text("Route unknown", color = dim, style = MaterialTheme.typography.bodyMedium)
+        }
+        Spacer(Modifier.height(8.dp))
+        val airframe = listOfNotNull(
+            info?.manufacturer,
+            info?.model ?: aircraft.type,
+        ).joinToString(" ").ifEmpty { null }
+        val registration = info?.registration ?: aircraft.registration
+        Text(
+            listOfNotNull(airframe, registration).joinToString(" · ").ifEmpty { "Aircraft ${aircraft.id.uppercase()}" },
+            color = color,
+            style = MaterialTheme.typography.bodyLarge,
+        )
+        info?.owner?.let { Text("Operated by $it", color = dim, style = MaterialTheme.typography.bodyMedium) }
+        Spacer(Modifier.height(8.dp))
+        Text(
+            listOfNotNull(
+                altitudeText(aircraft, units),
+                aircraft.speedKt?.let { speedText(it, units) },
+                aircraft.trackDeg?.let { "heading %03.0f°".format(it) },
+                "${distanceText(aircraft.distanceKm, units)} away",
+            ).joinToString(" · "),
+            color = color,
+            style = MaterialTheme.typography.bodyLarge,
+        )
+        Spacer(Modifier.weight(1f))
+        Text("Tap to go back", color = color.copy(alpha = 0.4f), style = MaterialTheme.typography.bodySmall)
+    }
+}
+
+@Composable
+private fun AirportLine(direction: String, airport: Airport, color: Color) {
+    val place = listOfNotNull(airport.city, airport.country).joinToString(", ")
+    Text(
+        "$direction ${airport.name}" + if (place.isEmpty()) "" else " · $place",
+        color = color,
+        style = MaterialTheme.typography.bodyMedium,
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis,
+    )
+}
+
 /** Range rings, north up, with the observer at the center and each aircraft pointing along its track. */
 @Composable
-private fun Radar(aircraft: List<Aircraft>, state: PlaneState, color: Color, modifier: Modifier) {
+private fun Radar(aircraft: List<Aircraft>, selected: Aircraft?, state: PlaneState, color: Color, modifier: Modifier) {
     val measurer = rememberTextMeasurer()
     Box(modifier) {
         Canvas(Modifier.fillMaxSize()) {
@@ -255,9 +379,9 @@ private fun Radar(aircraft: List<Aircraft>, state: PlaneState, color: Color, mod
                 val angle = Math.toRadians(plane.bearingDeg)
                 val at = Offset(c.x + r * sin(angle).toFloat(), c.y - r * cos(angle).toFloat())
                 drawPlane(at, plane.trackDeg, color)
-                if (state.showLabels) {
-                    val text = plane.callsign ?: plane.registration ?: continue
-                    label(measurer, text, at + Offset(8.dp.toPx(), 4.dp.toPx()), color.copy(alpha = 0.85f))
+                if (plane.id == selected?.id) drawCircle(color, 12.dp.toPx(), at, style = Stroke(1.5.dp.toPx()))
+                if (state.showLabels || plane.id == selected?.id) {
+                    label(measurer, plane.title(), at + Offset(8.dp.toPx(), 4.dp.toPx()), color.copy(alpha = 0.85f))
                 }
             }
         }

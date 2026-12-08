@@ -125,3 +125,16 @@ adsb.lol needs no key, has no daily cap, and returns each aircraft's distance an
 query point, which places it on the radar directly.
 
 **Privacy.** The radar's center is sent to adsb.lol. The settings panel says so.
+
+## 2026-12-08: adsbdb for flight routes
+
+**Decision.** The plane spotter names each flight by its route ("LHR → HER"), looked up per
+callsign at `https://api.adsbdb.com/v0/callsign/{callsign}`. Tapping a flight asks
+`/v0/aircraft/{hex}?callsign=...` for the airframe too. Routes are kept for the whole process, so
+each callsign is asked about once.
+
+**Considered.** adsb.lol's `POST /api/0/routeset` answered 201 with an empty body for every
+request during testing. adsb.im's own routeset refuses clients without prior approval.
+
+**Privacy.** adsbdb sees the callsigns of the planes near the radar's center, which hints at where
+the phone is.
