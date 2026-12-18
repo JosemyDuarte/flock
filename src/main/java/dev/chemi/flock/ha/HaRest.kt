@@ -74,22 +74,26 @@ internal sealed interface HttpAnswer {
     data class Failed(val status: Int) : HttpAnswer
 }
 
-/** `GET [baseUrl]/[path]` with the bearer [token]. Throws [IOException] or [SerializationException]. */
+/**
+ * `GET [baseUrl]/[path]` with the bearer [token]. Throws [IOException] or [SerializationException].
+ * The body is read and parsed on OkHttp's thread, so any dispatcher may call it, the main one too.
+ */
 internal suspend fun getJson(http: OkHttpClient, baseUrl: String, path: String, token: String): HttpAnswer {
     val url = baseUrl.toHttpUrl().newBuilder().addPathSegments(path).build()
     val request = Request.Builder().url(url).header("Authorization", "Bearer $token").build()
-    return http.newCall(request).await().use { response ->
-        if (!response.isSuccessful) return HttpAnswer.Failed(response.code)
+    return http.newCall(request).await { response ->
+        if (!response.isSuccessful) return@await HttpAnswer.Failed(response.code)
         HttpAnswer.Ok(Json.parseToJsonElement(response.body.string()))
     }
 }
 
-private suspend fun Call.await(): Response = suspendCancellableCoroutine { continuation ->
+private suspend fun <T> Call.await(read: (Response) -> T): T = suspendCancellableCoroutine { continuation ->
     continuation.invokeOnCancellation { cancel() }
     enqueue(
         object : Callback {
             override fun onResponse(call: Call, response: Response) {
-                continuation.resume(response) { _, value, _ -> value.close() }
+                val result = runCatching { response.use(read) }
+                continuation.resumeWith(result)
             }
 
             override fun onFailure(call: Call, e: IOException) {
