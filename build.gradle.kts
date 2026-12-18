@@ -60,6 +60,8 @@ dependencies {
     implementation(libs.androidx.compose.material3)
     implementation(libs.kotlinx.serialization.json)
     implementation(libs.kotlinx.coroutines.android)
+    // Renderer bakeoff prototype (mascot/bakeoff/LottieMascot.kt).
+    implementation(libs.lottie.compose)
 
     testImplementation(libs.junit)
     testImplementation(platform(libs.androidx.compose.bom))
