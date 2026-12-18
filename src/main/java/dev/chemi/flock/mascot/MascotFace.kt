@@ -35,6 +35,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
 import dev.chemi.flock.mascot.bakeoff.LottieMascot
 import dev.chemi.flock.mascot.bakeoff.Renderer
+import dev.chemi.flock.mascot.bakeoff.RiveMascot
 import dev.chemi.flock.mascot.bakeoff.chosenRenderer
 import kotlin.math.PI
 import kotlin.math.abs
@@ -60,6 +61,7 @@ fun MascotFace(face: Face, modifier: Modifier = Modifier) {
         Renderer.Canvas -> CanvasMascot(face, modifier, FRAME_PAUSE_MS)
         Renderer.CanvasVsync -> CanvasMascot(face, modifier, framePauseMs = 0L)
         Renderer.Lottie -> LottieMascot(face, modifier)
+        Renderer.Rive -> RiveMascot(modifier)
     }
 }
 
