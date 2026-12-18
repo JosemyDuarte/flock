@@ -67,8 +67,6 @@ dependencies {
     testImplementation(libs.junit)
     testImplementation(libs.okhttp.mockwebserver)
     testImplementation(libs.kotlinx.coroutines.test)
-    // Renderer bakeoff prototype (mascot/bakeoff/LottieMascot.kt).
-    implementation(libs.lottie.compose)
 
     testImplementation(platform(libs.androidx.compose.bom))
     testImplementation(libs.androidx.compose.ui.test.junit4)

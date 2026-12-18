@@ -17,9 +17,6 @@ enum class Renderer(val prop: String) {
 
     /** The same drawing redrawn on every vsync, to compare per-frame cost with the libraries. */
     CanvasVsync("canvas-vsync"),
-
-    /** A generated Lottie blob (res/raw/mascot_blob.json), at vsync. */
-    Lottie("lottie"),
 }
 
 /** The renderer chosen by `debug.flock.mascot`; logged under the tag `flock.mascot`. */
