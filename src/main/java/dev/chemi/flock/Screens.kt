@@ -1,6 +1,7 @@
 package dev.chemi.flock
 
 import dev.chemi.flock.clock.ClockScreen
+import dev.chemi.flock.mascot.MascotScreen
 import dev.chemi.flock.planes.PlaneScreen
 import dev.chemi.flock.pomodoro.PomodoroScreen
 import dev.chemi.flock.timer.TimerScreen
@@ -14,4 +15,5 @@ val SCREENS: List<Screen<*>> = listOf(
     PlaneScreen,
     PomodoroScreen,
     TimerScreen,
+    MascotScreen,
 )
