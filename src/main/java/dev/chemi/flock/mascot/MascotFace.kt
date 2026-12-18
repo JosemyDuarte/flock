@@ -33,8 +33,6 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
-import dev.chemi.flock.mascot.bakeoff.Renderer
-import dev.chemi.flock.mascot.bakeoff.chosenRenderer
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.cos
@@ -55,15 +53,6 @@ import kotlinx.coroutines.delay
  */
 @Composable
 fun MascotFace(face: Face, modifier: Modifier = Modifier) {
-    when (remember { chosenRenderer() }) {
-        Renderer.Canvas -> CanvasMascot(face, modifier, FRAME_PAUSE_MS)
-        Renderer.CanvasVsync -> CanvasMascot(face, modifier, framePauseMs = 0L)
-    }
-}
-
-/** The Canvas renderer, pausing [framePauseMs] between frames. */
-@Composable
-private fun CanvasMascot(face: Face, modifier: Modifier, framePauseMs: Long) {
     val clock = remember { mutableDoubleStateOf(0.0) }
     var layers by remember { mutableStateOf(listOf(Layer(face.mood, Double.NEGATIVE_INFINITY))) }
     LaunchedEffect(face.mood) { layers = layers.then(face.mood, clock.doubleValue) }
@@ -76,7 +65,7 @@ private fun CanvasMascot(face: Face, modifier: Modifier, framePauseMs: Long) {
                     if (origin < 0) origin = nanos
                     clock.doubleValue = (nanos - origin) / 1e9
                 }
-                delay(framePauseMs)
+                delay(FRAME_PAUSE_MS)
             }
         }
     }
