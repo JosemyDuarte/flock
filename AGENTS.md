@@ -15,6 +15,15 @@ adb install -r build/outputs/apk/debug/Flock-debug.apk
 
 All three tasks must pass before a commit. `./gradlew ktlintFormat` fixes most style errors.
 
+Screenshot tests (Roborazzi on Robolectric) compare against the goldens in `src/test/screenshots/`
+on every `testDebugUnitTest`. After a deliberate visual change, re-record and look at the diff:
+
+```sh
+./gradlew recordRoborazziDebug
+java scripts/ContactSheet.java docs/screenshots/mascot-moods.png 0.25 4 \
+  src/test/screenshots/dev.chemi.flock.mascot.MascotScreenshotTest.{content,stuffy,drowsy,gasping,cold,hot,confused,lost}.png
+```
+
 ## Layout
 
 ```
