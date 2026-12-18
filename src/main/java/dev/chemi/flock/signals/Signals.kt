@@ -113,6 +113,11 @@ data class Signals(
 
     fun apply(link: Link): Signals = copy(link = link)
 
+    fun apply(observation: Observation, thresholds: Thresholds): Signals = when (observation) {
+        is Reading -> apply(observation, thresholds)
+        is Link -> apply(observation)
+    }
+
     /** These signals at [now], with any band change whose dwell has run out taken into effect. */
     fun settled(now: Instant, thresholds: Thresholds): Signals = copy(
         air = air?.let { it.copy(band = it.band.settled(now, thresholds.air)) },
