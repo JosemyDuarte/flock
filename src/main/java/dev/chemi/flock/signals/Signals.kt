@@ -104,12 +104,9 @@ data class Signals(
             )
 
             is Reading.Unavailable ->
-                if (reading.sensor in
-                    unavailable
-                ) {
-                    this
-                } else {
-                    copy(unavailable = unavailable + (reading.sensor to reading.at))
+                when (reading.sensor) {
+                    in unavailable -> this
+                    else -> copy(unavailable = unavailable + (reading.sensor to reading.at))
                 }
         }
     }
