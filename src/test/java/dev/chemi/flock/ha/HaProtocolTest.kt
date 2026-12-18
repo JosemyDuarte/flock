@@ -27,6 +27,18 @@ class HaProtocolTest {
     }
 
     @Test
+    fun `an access token is a jwt and anything else is refused`() {
+        val jwt = "eyJhbGciOiJIUzI1NiJ9.eyJpc3MiOiJhYmMifQ.c2lnbmF0dXJlX2hlcmUtLQ"
+        assertEquals(jwt, accessToken(jwt))
+        assertEquals(jwt, accessToken("  $jwt\n"))
+        assertNull(accessToken(""))
+        assertNull(accessToken("https://etherhaos.duckdns.org:8123"))
+        assertNull(accessToken("WIFI:S:Ether;T:WPA;P:secret;;"))
+        assertNull(accessToken("$jwt extra"))
+        assertNull(accessToken("a.b"))
+    }
+
+    @Test
     fun `the websocket url swaps the scheme and adds the api path`() {
         assertEquals(
             "wss://etherhaos.duckdns.org:8123/api/websocket",

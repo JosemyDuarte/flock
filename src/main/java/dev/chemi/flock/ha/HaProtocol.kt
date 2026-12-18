@@ -34,6 +34,15 @@ fun normalizeBaseUrl(input: String): String? {
     return url.toString().trimEnd('/')
 }
 
+/**
+ * A long-lived access token as pasted or scanned from the QR code Home Assistant shows when it
+ * creates one: a JWT, three base64url segments. Null for anything else, such as a URL or a QR code
+ * from somewhere other than Home Assistant.
+ */
+fun accessToken(input: String): String? = input.trim().takeIf { ACCESS_TOKEN.matches(it) }
+
+private val ACCESS_TOKEN = Regex("[A-Za-z0-9_-]+\\.[A-Za-z0-9_-]+\\.[A-Za-z0-9_-]+")
+
 /** The WebSocket API endpoint of the Home Assistant at [baseUrl] (`https` → `wss`, `http` → `ws`). */
 fun webSocketUrl(baseUrl: String): String {
     val base = baseUrl.trimEnd('/')

@@ -31,11 +31,15 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
+import com.google.mlkit.vision.barcode.common.Barcode
+import com.google.mlkit.vision.codescanner.GmsBarcodeScannerOptions
+import com.google.mlkit.vision.codescanner.GmsBarcodeScanning
 import dev.chemi.flock.Update
 import dev.chemi.flock.ha.EntityOption
 import dev.chemi.flock.ha.HaEntities
 import dev.chemi.flock.ha.HaTransport
 import dev.chemi.flock.ha.TokenStore
+import dev.chemi.flock.ha.accessToken
 import dev.chemi.flock.ha.discoverHomeAssistant
 import dev.chemi.flock.ha.fetchSensorOptions
 import dev.chemi.flock.ha.haHttp
@@ -230,16 +234,34 @@ private fun UrlField(url: String, onCommit: (String) -> Unit) {
     }
 }
 
-/** Write-only: a saved token is never shown again, only whether one is set. */
+/**
+ * Write-only: a saved token is never shown again, only whether one is set. It is pasted, or scanned
+ * from the QR code Home Assistant shows beside a new long-lived token, with Google's code scanner,
+ * which needs no camera permission and returns only the scanned text.
+ */
 @Composable
 private fun TokenField(tokenSet: Boolean, onSave: (String) -> Unit, onClear: () -> Unit) {
+    val context = LocalContext.current
     var text by remember { mutableStateOf("") }
+    var note by remember { mutableStateOf<String?>(null) }
     val focus = LocalFocusManager.current
+    val parsed = accessToken(text)
     fun save() {
-        if (text.isBlank()) return
-        onSave(text.trim())
+        val token = parsed ?: return
+        onSave(token)
         text = ""
+        note = null
         focus.clearFocus()
+    }
+    fun scan() {
+        note = null
+        val options = GmsBarcodeScannerOptions.Builder().setBarcodeFormats(Barcode.FORMAT_QR_CODE).build()
+        GmsBarcodeScanning.getClient(context, options).startScan()
+            .addOnSuccessListener { barcode ->
+                val token = barcode.rawValue?.let(::accessToken)
+                if (token != null) onSave(token) else note = "That QR code is not an access token"
+            }
+            .addOnFailureListener { note = "The scanner is not available on this phone" }
     }
     OutlinedTextField(
         value = text,
@@ -247,6 +269,8 @@ private fun TokenField(tokenSet: Boolean, onSave: (String) -> Unit, onClear: () 
         label = { Text(if (tokenSet) "Access token: saved" else "Access token: not set") },
         placeholder = { Text("Paste a long-lived access token") },
         singleLine = true,
+        isError = text.isNotBlank() && parsed == null,
+        supportingText = if (text.isNotBlank() && parsed == null) ({ Text("Not an access token") }) else null,
         visualTransformation = PasswordVisualTransformation(),
         keyboardOptions = KeyboardOptions(
             keyboardType = KeyboardType.Password,
@@ -257,9 +281,10 @@ private fun TokenField(tokenSet: Boolean, onSave: (String) -> Unit, onClear: () 
         modifier = Modifier.fillMaxWidth(),
     )
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-        FilledTonalButton(onClick = ::save, enabled = text.isNotBlank()) { Text("Save token") }
+        FilledTonalButton(onClick = ::save, enabled = parsed != null) { Text("Save token") }
+        FilledTonalButton(onClick = ::scan) { Text("Scan QR") }
         TextButton(onClick = onClear, enabled = tokenSet) { Text("Clear") }
-        Text(if (tokenSet) "Saved" else "Not set", style = MaterialTheme.typography.bodySmall)
+        Text(note ?: if (tokenSet) "Saved" else "Not set", style = MaterialTheme.typography.bodySmall)
     }
 }
 
