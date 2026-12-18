@@ -19,6 +19,8 @@ data class HaEntities(
     val co2: String = "sensor.j_office_co2",
     val temperature: String = "sensor.thermometer_j_office_temperature",
 ) {
+    val ids: List<String> get() = listOf(co2, temperature)
+
     fun sensorOf(entityId: String): Sensor? = when (entityId) {
         co2 -> Sensor.Co2
         temperature -> Sensor.Temperature
