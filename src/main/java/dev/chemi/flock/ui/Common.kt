@@ -7,7 +7,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SegmentedButton
@@ -104,15 +104,23 @@ fun <T> ChoiceRow(options: List<T>, selected: T, label: (T) -> String, onPick: (
     }
 }
 
-/** A whole number in [range], changed one [step] at a time with − and + buttons. */
+/** A whole number in [range], changed one [step] at a time with − and + buttons, shown as [display]. */
 @Composable
-fun Stepper(label: String, value: Int, range: IntRange, unit: String, onChange: (Int) -> Unit, step: Int = 1) {
+fun Stepper(
+    label: String,
+    value: Int,
+    range: IntRange,
+    unit: String,
+    onChange: (Int) -> Unit,
+    step: Int = 1,
+    display: String = "$value $unit",
+) {
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(label, modifier = Modifier.weight(1f))
         FilledTonalIconButton(onClick = { onChange((value - step).coerceIn(range)) }, enabled = value > range.first) {
             Text("−")
         }
-        Text("$value $unit", modifier = Modifier.width(64.dp), style = MaterialTheme.typography.bodyLarge)
+        Text(display, modifier = Modifier.widthIn(min = 64.dp), style = MaterialTheme.typography.bodyLarge)
         FilledTonalIconButton(onClick = { onChange((value + step).coerceIn(range)) }, enabled = value < range.last) {
             Text("+")
         }
