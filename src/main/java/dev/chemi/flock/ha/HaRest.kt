@@ -98,3 +98,12 @@ private suspend fun Call.await(): Response = suspendCancellableCoroutine { conti
         },
     )
 }
+
+/** The CO₂ and temperature sensors Home Assistant knows ([sensorOptions]), or null if it can't be asked. */
+suspend fun fetchSensorOptions(http: OkHttpClient, baseUrl: String, token: String): List<EntityOption>? = try {
+    (getJson(http, baseUrl, "api/states", token) as? HttpAnswer.Ok)?.let { sensorOptions(it.body) }
+} catch (e: IOException) {
+    null
+} catch (e: SerializationException) {
+    null
+}
