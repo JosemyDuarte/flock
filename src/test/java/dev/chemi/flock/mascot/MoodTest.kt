@@ -81,12 +81,13 @@ class MoodTest {
     }
 
     @Test
-    fun `a short link drop is not lost and recovery restores the mood`() {
+    fun `a home assistant restart is not lost and recovery restores the mood`() {
         val drop = minute(1)
         val signals = room(900.0, 21.0).apply(Link.Down(drop))
         assertEquals(Mood.Stuffy, moodOf(signals, drop.plusSeconds(10)))
-        assertEquals(Mood.Stuffy, moodOf(signals, drop.plusSeconds(29)))
-        assertEquals(Face(Mood.Lost, drop), face(signals, drop.plusSeconds(31), thresholds))
+        assertEquals(Mood.Stuffy, moodOf(signals, drop.plusMillis(31_500)))
+        assertEquals(Mood.Stuffy, moodOf(signals, drop.plusSeconds(59)))
+        assertEquals(Face(Mood.Lost, drop), face(signals, drop.plusSeconds(61), thresholds))
         assertEquals(Mood.Stuffy, moodOf(signals.apply(Link.Up(minute(2))), minute(2)))
     }
 

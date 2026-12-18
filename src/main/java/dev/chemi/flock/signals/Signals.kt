@@ -5,25 +5,30 @@ import kotlin.time.Duration
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.Transient
 
 /**
  * Where the bands' edges sit and how much evidence a change needs. The CO₂ hysteresis is the
  * SCD40's fixed ±50 ppm accuracy term. The stale ages are about twice the longest gap measured
- * between readings (300 s for CO₂, about 3800 s for temperature); [lostGrace] rides out a reconnect.
+ * between readings (300 s for CO₂, about 3800 s for temperature). [lostGrace] rides out a Home
+ * Assistant restart, measured at 31.5 s from drop to reconnect.
+ *
+ * Only the band edges are settings and stored. The tolerances and timings are [Transient]: they
+ * come from this code, so changing a default here reaches phones that already saved thresholds.
  */
 @Serializable
 data class Thresholds(
     val stuffyAt: Double = 800.0,
     val drowsyAt: Double = 1000.0,
     val gaspingAt: Double = 1400.0,
-    val co2Hysteresis: Double = 50.0,
+    @Transient val co2Hysteresis: Double = 50.0,
     val coldBelow: Double = 19.0,
     val hotAbove: Double = 24.2,
-    val temperatureHysteresis: Double = 0.3,
-    val dwell: Duration = 5.minutes,
-    val co2StaleAfter: Duration = 10.minutes,
-    val temperatureStaleAfter: Duration = 90.minutes,
-    val lostGrace: Duration = 30.seconds,
+    @Transient val temperatureHysteresis: Double = 0.3,
+    @Transient val dwell: Duration = 5.minutes,
+    @Transient val co2StaleAfter: Duration = 10.minutes,
+    @Transient val temperatureStaleAfter: Duration = 90.minutes,
+    @Transient val lostGrace: Duration = 60.seconds,
 ) {
     init {
         require(stuffyAt < drowsyAt && drowsyAt < gaspingAt && coldBelow < hotAbove)

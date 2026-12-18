@@ -73,7 +73,7 @@ class BandTest {
         assertThrows(IllegalArgumentException::class.java) { Thresholds(stuffyAt = 1000.0, drowsyAt = 1000.0) }
         assertThrows(IllegalArgumentException::class.java) { Thresholds(coldBelow = 25.0) }
         assertThrows(IllegalArgumentException::class.java) { Thresholds(dwell = 0.minutes) }
-        val custom = Thresholds(coldBelow = 18.0, dwell = 2.minutes)
+        val custom = Thresholds(stuffyAt = 850.0, coldBelow = 18.0)
         assertEquals(custom, Json.decodeFromString<Thresholds>(Json.encodeToString(custom)))
     }
 }

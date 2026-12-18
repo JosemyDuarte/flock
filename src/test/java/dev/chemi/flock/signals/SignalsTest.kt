@@ -1,7 +1,11 @@
 package dev.chemi.flock.signals
 
+import dev.chemi.flock.decode
+import dev.chemi.flock.encode
 import java.time.Instant
+import kotlin.time.Duration.Companion.seconds
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Test
 
@@ -12,6 +16,17 @@ class SignalsTest {
     private val empty = Signals(Link.Up(t0))
 
     private fun minute(n: Long): Instant = t0.plusSeconds(n * 60)
+
+    @Test
+    fun `stored thresholds keep the edited edges and take timings from the code`() {
+        val saved = """{"stuffyAt":850.0,"drowsyAt":1000.0,"gaspingAt":1400.0,"co2Hysteresis":50.0,""" +
+            """"coldBelow":19.0,"hotAbove":24.2,"temperatureHysteresis":0.3,"dwell":"PT5M",""" +
+            """"co2StaleAfter":"PT10M","temperatureStaleAfter":"PT1H30M","lostGrace":"PT30S"}"""
+        val loaded = decode(saved, Thresholds.serializer(), Thresholds(stuffyAt = 0.0))
+        assertEquals(850.0, loaded.stuffyAt, 0.0)
+        assertEquals(60.seconds, loaded.lostGrace)
+        assertFalse("lostGrace" in encode(loaded, Thresholds.serializer()))
+    }
 
     @Test
     fun `readings set each sensor's level and latest value`() {
