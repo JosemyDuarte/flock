@@ -36,14 +36,10 @@ object MascotScreen : Screen<MascotState>("mascot", "Mascot", MascotState(), Mas
     override fun Content(state: MascotState, update: Update<MascotState>, settingsOpen: Boolean) {
         val signals = remember { Signals(Link.Down(Instant.now())) }
         rememberNow()
-        Box(Modifier.fillMaxSize().background(Color.Black), contentAlignment = Alignment.Center) {
-            Text(
-                face(signals, Instant.now(), state.thresholds).mood.name,
-                color = Color.White,
-                style = MaterialTheme.typography.displayLarge,
-                modifier = Modifier.burnInDrift(),
-            )
-        }
+        MascotFace(
+            face(signals, Instant.now(), state.thresholds),
+            Modifier.fillMaxSize().background(Color.Black).burnInDrift(),
+        )
     }
 
     @Composable
