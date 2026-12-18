@@ -33,6 +33,8 @@ android {
 
     buildFeatures {
         compose = true
+        // BuildConfig.DEBUG gates the mascot's debug-only renderer switch (mascot/bakeoff).
+        buildConfig = true
     }
 
     testOptions {
