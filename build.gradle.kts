@@ -69,13 +69,6 @@ dependencies {
     testImplementation(libs.kotlinx.coroutines.test)
     // Renderer bakeoff prototype (mascot/bakeoff/LottieMascot.kt).
     implementation(libs.lottie.compose)
-    // Renderer bakeoff prototype (mascot/bakeoff/RiveMascot.kt).
-    implementation(libs.rive.android)
-    constraints {
-        // rive-android asks for androidx.core 1.17, which needs compileSdk 36; .toolchain has 35.
-        implementation("androidx.core:core") { version { strictly("1.16.0") } }
-        implementation("androidx.core:core-ktx") { version { strictly("1.16.0") } }
-    }
 
     testImplementation(platform(libs.androidx.compose.bom))
     testImplementation(libs.androidx.compose.ui.test.junit4)

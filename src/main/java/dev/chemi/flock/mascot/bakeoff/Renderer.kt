@@ -20,9 +20,6 @@ enum class Renderer(val prop: String) {
 
     /** A generated Lottie blob (res/raw/mascot_blob.json), at vsync. */
     Lottie("lottie"),
-
-    /** Rive's sample character (res/raw/mascot_rive.riv), at vsync. */
-    Rive("rive"),
 }
 
 /** The renderer chosen by `debug.flock.mascot`; logged under the tag `flock.mascot`. */
