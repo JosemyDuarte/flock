@@ -37,7 +37,7 @@ data class HaTiming(
 
 /**
  * Readings and link changes from the Home Assistant at [config] for as long as it is collected,
- * reconnecting after any failure except a rejected [token]. Starts with a `Link.Down` reading
+ * reconnecting after any failure except a rejected [token]. Starts with a `Link.Down` whose reason is
  * "Connecting". [network] emits whenever a network becomes available, which ends a reconnect wait
  * early. Every step is written to [log] as one `key=value` line (see [HaLog]).
  */
