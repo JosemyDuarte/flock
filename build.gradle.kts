@@ -33,6 +33,11 @@ android {
     buildFeatures {
         compose = true
     }
+
+    testOptions {
+        // -Dmascot.updateGolden=true rewrites the mascot replay's golden timeline (see ReplayTest).
+        unitTests.all { it.systemProperty("mascot.updateGolden", System.getProperty("mascot.updateGolden") ?: "false") }
+    }
 }
 
 kotlin {

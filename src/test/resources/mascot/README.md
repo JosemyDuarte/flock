@@ -10,6 +10,9 @@ with `scripts/ha-dump.py` (states) and `/api/history/period` (history); both nee
   with `minimal_response&significant_changes_only=0`, for `sensor.j_office_co2`,
   `sensor.thermometer_j_office_temperature`, `sensor.thermometer_j_office_humidity` and
   `binary_sensor.j_office_presence`. Only the first row of each series carries attributes.
+- `mood-timeline-2026-12-16.txt`: the mood changes `ReplayTest` gets from that history, one line
+  per change (when its cause began, mood, readout). Regenerate with
+  `./gradlew testDebugUnitTest --tests '*ReplayTest' -Dmascot.updateGolden=true` and review the diff.
 
 ## The sensors
 
