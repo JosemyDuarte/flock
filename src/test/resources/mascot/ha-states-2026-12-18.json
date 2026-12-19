@@ -1,0 +1,60 @@
+{
+  "ha_version": "2026.12.2",
+  "states": [
+    {
+      "attributes": {
+        "device_class": "carbon_dioxide",
+        "friendly_name": "J Office Presence CO2 Sensor J Office CO2",
+        "icon": "mdi:molecule-co2",
+        "state_class": "measurement",
+        "unit_of_measurement": "ppm"
+      },
+      "context": {
+        "id": "01MA4MYC2CFPDACZTNGJNJA8YV",
+        "parent_id": null,
+        "user_id": null
+      },
+      "entity_id": "sensor.j_office_co2",
+      "last_changed": "2026-12-18T13:19:58.028787+00:00",
+      "last_reported": "2026-12-18T13:19:58.028787+00:00",
+      "last_updated": "2026-12-18T13:19:58.028787+00:00",
+      "state": "603.0"
+    },
+    {
+      "attributes": {
+        "device_class": "temperature",
+        "friendly_name": "Thermometer J Office Temperature",
+        "state_class": "measurement",
+        "unit_of_measurement": "\u00b0C"
+      },
+      "context": {
+        "id": "01MA4MT0FACRFQDSE92SZ0F5J2",
+        "parent_id": null,
+        "user_id": null
+      },
+      "entity_id": "sensor.thermometer_j_office_temperature",
+      "last_changed": "2026-12-18T13:17:35.082736+00:00",
+      "last_reported": "2026-12-18T13:17:35.082736+00:00",
+      "last_updated": "2026-12-18T13:17:35.082736+00:00",
+      "state": "19.82"
+    },
+    {
+      "attributes": {
+        "device_class": "humidity",
+        "friendly_name": "Thermometer J Office Humidity",
+        "state_class": "measurement",
+        "unit_of_measurement": "%"
+      },
+      "context": {
+        "id": "01MA4MT0FKAT3V22QGTPT1MG2R",
+        "parent_id": null,
+        "user_id": null
+      },
+      "entity_id": "sensor.thermometer_j_office_humidity",
+      "last_changed": "2026-12-18T13:17:35.091883+00:00",
+      "last_reported": "2026-12-18T13:17:35.091883+00:00",
+      "last_updated": "2026-12-18T13:17:35.091883+00:00",
+      "state": "58.47"
+    }
+  ]
+}

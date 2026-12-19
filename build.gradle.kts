@@ -3,6 +3,7 @@ plugins {
     alias(libs.plugins.kotlin.compose)
     alias(libs.plugins.kotlin.serialization)
     alias(libs.plugins.ktlint)
+    alias(libs.plugins.roborazzi)
 }
 
 android {
@@ -33,6 +34,13 @@ android {
     buildFeatures {
         compose = true
     }
+
+    testOptions {
+        // Robolectric renders the mascot's screenshot tests from the merged resources.
+        unitTests.isIncludeAndroidResources = true
+        // -Dmascot.updateGolden=true rewrites the mascot replay's golden timeline (see ReplayTest).
+        unitTests.all { it.systemProperty("mascot.updateGolden", System.getProperty("mascot.updateGolden") ?: "false") }
+    }
 }
 
 kotlin {
@@ -48,10 +56,29 @@ dependencies {
     implementation(libs.androidx.compose.ui.graphics)
     implementation(libs.androidx.compose.foundation)
     implementation(libs.androidx.compose.material3)
+    implementation(libs.androidx.compose.material.icons.core)
+    implementation(libs.play.services.code.scanner)
     implementation(libs.kotlinx.serialization.json)
     implementation(libs.kotlinx.coroutines.android)
+    implementation(libs.okhttp)
 
     testImplementation(libs.junit)
+    testImplementation(libs.okhttp.mockwebserver)
+    testImplementation(libs.kotlinx.coroutines.test)
+
+    testImplementation(platform(libs.androidx.compose.bom))
+    testImplementation(libs.androidx.compose.ui.test.junit4)
+    testImplementation(libs.robolectric)
+    testImplementation(libs.roborazzi)
+    testImplementation(libs.roborazzi.compose)
+    testImplementation(libs.roborazzi.junit.rule)
+    debugImplementation(libs.androidx.compose.ui.test.manifest)
+}
+
+// Screenshot goldens live in the repo and are verified on every unit test run. Re-record them with
+// ./gradlew recordRoborazziDebug (see AGENTS.md).
+roborazzi {
+    outputDir.set(file("src/test/screenshots"))
 }
 
 ktlint {
