@@ -83,9 +83,11 @@ object MascotScreen : Screen<MascotState>("mascot", "Mascot", MascotState(), Mas
             }
         }
         rememberNow()
+        val felt = remember(context) { phoneFelt(context) }
         MascotFace(
             face(signals, Instant.now(), state.thresholds),
             Modifier.fillMaxSize().background(Color.Black).burnInDrift(),
+            felt,
         )
     }
 

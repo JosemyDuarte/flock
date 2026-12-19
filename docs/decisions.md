@@ -148,3 +148,16 @@ is gone; applying it again fails the build.
 **Considered.** JDK 25, the newest LTS, would mean replacing the toolchain JDK for no gain on
 Android, where D8 turns the bytecode into dex anyway. The old `jvmToolchain(17)` needed a JDK 17
 that `.toolchain/` does not have.
+
+## 2026-12-18: The mascot feels the phone as an overlay, never as a mood
+
+**Decision.** The phone's accelerometer, light and proximity sensors drive `Shape.feeling(body)`,
+laid over the mood's shape after `look`. They never change the `Mood`, which stays a reading of
+the office's air and temperature from Home Assistant. A tilt leans the jelly body downhill, a jolt
+or the lights going out startles it, the lights coming on dazzle it, a hand over the screen greets
+it, and a dark room dims it until it falls asleep after 45 s. A body that has felt nothing leaves
+the shape unchanged, so the mood goldens hold.
+
+**Considered.** Making darkness a mood would let a dark room hide a real problem, such as Gasping
+air, behind Drowsy or Lost. Taps stay with the shell: a poke reaction would steal the tap that
+opens the settings.

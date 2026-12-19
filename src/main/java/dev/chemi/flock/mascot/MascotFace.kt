@@ -43,17 +43,21 @@ import kotlin.math.sign
 import kotlin.math.sin
 import kotlin.math.tan
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.emptyFlow
 
 /**
  * Draws the mascot showing [face], filling [modifier]'s bounds on a black page. The caller owns the
- * background and the burn-in drift; this only draws the creature and its readout.
+ * background and the burn-in drift; this only draws the creature and its readout. While the page is
+ * started it feels each reading from [felt] (see [Shape.feeling]).
  *
  * The creature moves at about 30 frames a second while the page is started, and a new mood blends
  * in over [BLEND_SECONDS]. Only the canvas redraws per frame; nothing recomposes.
  */
 @Composable
-fun MascotFace(face: Face, modifier: Modifier = Modifier) {
+fun MascotFace(face: Face, modifier: Modifier = Modifier, felt: Flow<Felt> = emptyFlow()) {
     val clock = remember { mutableDoubleStateOf(0.0) }
+    var body by remember { mutableStateOf(Body()) }
     var layers by remember { mutableStateOf(listOf(Layer(face.mood, Double.NEGATIVE_INFINITY))) }
     LaunchedEffect(face.mood) { layers = layers.then(face.mood, clock.doubleValue) }
     val lifecycle = LocalLifecycleOwner.current.lifecycle
@@ -64,13 +68,19 @@ fun MascotFace(face: Face, modifier: Modifier = Modifier) {
                 withFrameNanos { nanos ->
                     if (origin < 0) origin = nanos
                     clock.doubleValue = (nanos - origin) / 1e9
+                    body = body.step(clock.doubleValue)
                 }
                 delay(FRAME_PAUSE_MS)
             }
         }
     }
+    LaunchedEffect(felt, lifecycle) {
+        lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            felt.collect { body = body.feel(it, clock.doubleValue) }
+        }
+    }
     Box(modifier) {
-        Canvas(Modifier.fillMaxSize()) { drawMascot(look(layers, clock.doubleValue)) }
+        Canvas(Modifier.fillMaxSize()) { drawMascot(look(layers, clock.doubleValue).feeling(body)) }
         readoutText(face)?.let { text ->
             Text(
                 text,
@@ -101,16 +111,18 @@ private val INK = Color.Black
 internal fun DrawScope.drawMascot(shape: Shape) {
     val r = min(size.height * 0.25f, size.width * 0.16f)
     translate(size.width / 2 + shape.dx * r, size.height * FLOOR) {
-        val floor = floorHalfWidth(shape) * r
+        val floor = floorHalfWidth(shape) * r / (1 + shape.lift)
         drawOval(shape.color.copy(alpha = 0.22f), Offset(-floor, -0.035f * r), Size(2 * floor, 0.07f * r))
-        val body = bodyPath(shape, r)
-        drawPath(body, shape.color)
-        clipPath(body) {
-            rotate(shape.tilt, pivot = faceCenter(shape, r)) { drawFace(shape, r) }
+        translate(top = -shape.lift * r) {
+            val body = bodyPath(shape, r)
+            drawPath(body, shape.color)
+            clipPath(body) {
+                rotate(shape.tilt, pivot = faceCenter(shape, r)) { drawFace(shape, r) }
+            }
+            drawSweat(shape, r)
+            drawSteam(shape, r)
+            drawSleep(shape, r)
         }
-        drawSweat(shape, r)
-        drawSteam(shape, r)
-        drawSleep(shape, r)
     }
 }
 

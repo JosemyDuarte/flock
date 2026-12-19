@@ -176,8 +176,8 @@ const val CLOSED = 0.12f
 
 /**
  * The mascot as drawn in one frame: a [Pose] with its motion applied at a moment. Units are as in
- * [Pose]; [dx] is a sideways offset in R. The `*Phase` fields run 0 to 1 through one cycle of a
- * drip, a puff of steam or a rising z.
+ * [Pose]; [dx] is a sideways offset in R and [lift] a height above the floor in R, for a hop. The
+ * `*Phase` fields run 0 to 1 through one cycle of a drip, a puff of steam or a rising z.
  */
 data class Shape(
     val color: Color,
@@ -204,6 +204,7 @@ data class Shape(
     val steamPhase: Float,
     val sleep: Float,
     val sleepPhase: Float,
+    val lift: Float = 0f,
 )
 
 /** [pose] in motion at [t] seconds. Every motion is periodic in [t]. */
@@ -270,6 +271,7 @@ fun blend(from: Shape, to: Shape, k: Float): Shape {
         steamPhase = to.steamPhase,
         sleep = mix(from.sleep, to.sleep),
         sleepPhase = to.sleepPhase,
+        lift = mix(from.lift, to.lift),
     )
 }
 
